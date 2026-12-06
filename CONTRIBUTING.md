@@ -18,7 +18,7 @@ For a pull request, show a before-and-after example. The tests exercise every bu
 
 Select **False positive (wording should be allowed)** in the [wording report form](https://github.com/greivinlopez/uscopylint/issues/new?template=wording-report.yml). Include the details below so a maintainer can reproduce the finding.
 
-- Your `uscopylint --version` output, or the tag or commit if you use v0.1.0.
+- Your `uscopylint --version` output, or the installed tag or commit if the version is unavailable.
 - The filename with its extension and the smallest snippet that reproduces the finding. Keep relevant quotes, JSX tags, or logging calls so someone else can reproduce the same scan.
 - The exact command, any custom terms or ignores, and the actual finding. Explain which wording should stay and why.
 
@@ -39,7 +39,7 @@ go vet ./...
 
 CI runs both commands on Ubuntu with Go 1.22.x and the current stable Go release. While editing the dictionary, you can run just its rule checks with `go test -run '^TestEveryBundledTerm$' ./...`.
 
-Open your pull request against `main`. If you contribute from a fork, a maintainer approves the workflow run. Both Go checks must pass on an up-to-date branch before the PR can merge.
+Open your pull request against `main`. Check the results of both Go jobs on the pull request.
 
 ## Verify the install example for a release
 
