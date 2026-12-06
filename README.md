@@ -9,28 +9,23 @@ uscopylint is a Go CLI that checks user-facing text for British spellings and re
 
 Use it in CI to check just the lines a pull request changes. Human-readable output marks the offending words on their source lines. JSON gives an editor the exact source spans and replacement text. The scanner runs locally and uses the Go standard library.
 
-[Install on macOS](#install-on-macos) · [Install on Linux](#install-on-linux) · [Add to GitHub Actions](#github-actions) · [Read the JSON findings](#json-for-automated-fixes)
+[Install](#install) · [Try it locally](#try-it-locally) · [Add to GitHub Actions](#github-actions) · [Read the JSON findings](#json-for-automated-fixes)
 
-## Install on macOS
+## Install
 
-In Terminal, run `go version` to check for Go 1.22 or later. If you need Go, run `brew install go` with Homebrew, or use the official macOS installer for your Mac (ARM64 for Apple silicon, AMD64 for Intel). [Homebrew Go formula](https://formulae.brew.sh/formula/go) · [Go installer](https://go.dev/dl/)
+You need Go 1.22 or later. Check with `go version`. The `--changed` and `--staged` modes also require Git.
 
-Install the pinned release from source into your user account. The last command should print `uscopylint v0.1.3`.
+### Install on macOS
 
-```sh
-mkdir -p "$HOME/.local/bin"
-GOBIN="$HOME/.local/bin" go install github.com/greivinlopez/uscopylint@v0.1.3
-export PATH="$HOME/.local/bin:$PATH"
-uscopylint --version
-```
+If you need Go, run `brew install go` with Homebrew or use the [Go installer](https://go.dev/dl/). Then follow the shared install steps below.
 
-To use `uscopylint` in future Terminal sessions with zsh, add the `export PATH` line above to `~/.zshrc` once. To scan a sample label, follow [Try it locally](#try-it-locally). For `--changed` and `--staged`, check that `git --version` works too.
+### Install on Linux
 
-## Install on Linux
+If you need Go, follow the [Linux installation instructions](https://go.dev/doc/install). On GitHub-hosted runners, the [example workflow](#github-actions) handles installation.
 
-Install Go 1.22 or later on your Linux machine or CI runner. You also need Git for `--changed` and `--staged`. Use `go version` and `git --version` to check the prerequisites. [Go installation instructions for Linux](https://go.dev/doc/install)
+### Install the CLI on either platform
 
-Run these commands as the user who will run the linter. They install the pinned release into a user-writable directory and make it available in the current shell.
+Run these commands in your shell to install the pinned release and verify its version.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -39,7 +34,7 @@ export PATH="$HOME/.local/bin:$PATH"
 uscopylint --version  # uscopylint v0.1.3
 ```
 
-For future login shells, add the `export PATH` line to `~/.profile`. On GitHub-hosted Ubuntu runners, the workflow below handles installation for each job. [GitHub Actions setup](#github-actions)
+To keep the command available in future sessions, add the `export PATH` line to your shell startup file, such as `~/.zshrc` for interactive zsh.
 
 ## Try it locally
 
@@ -57,7 +52,7 @@ To check your current edits, run this from your application repository.
 uscopylint --changed HEAD
 ```
 
-CI logs show the file, line, column, and US spelling for each match. Each failing source line is printed once, with every detected word marked.
+Default text output shows the file, line, column, and US wording for each match. Each failing source line is printed once, with every detected word marked.
 
 ```text
 src/Settings.tsx:8:9: Favourite → Favorite
@@ -65,6 +60,8 @@ src/Settings.tsx:8:19: colour → color
   | <button>Favourite colour</button>
   |         ^^^^^^^^^ ^^^^^^
 ```
+
+On ASCII lines, the markers are carets and preserve tabs for alignment. On lines containing non-ASCII text, the CLI brackets each match with `[[` and `]]`.
 
 ## Add uscopylint to CI
 
@@ -128,17 +125,13 @@ Download the `uscopylint-<head SHA>` artifact from the workflow run and pass its
 
 ### Other Linux CI runners
 
-Install the pinned CLI using the Linux commands above. Check out the pull request head and fetch its target branch with enough history to resolve their merge base. This example targets `main`. Set `REPORT_DIR` to an artifact directory outside the checkout, and configure your CI to upload `uscopylint.json` on both exit 0 and exit 1.
+Install the [pinned CLI](#install). Check out the pull request head and fetch its target branch with enough history to resolve their merge base. This example targets `main`. Set `REPORT_DIR` to an artifact directory outside the checkout, and configure your CI to upload `uscopylint.json` on both exit 0 and exit 1.
 
 ```sh
 base=$(git merge-base origin/main HEAD) || exit 2
 mkdir -p "${REPORT_DIR:?set REPORT_DIR to a directory outside the checkout}"
 uscopylint --changed "$base" --output JSON > "$REPORT_DIR/uscopylint.json"
 ```
-
-Exit code **0** means clean, **1** means findings, and **2** means a usage, input, or Git error. A clean JSON run prints `[]`. In each JSON finding, `sourceLine` contains the decoded source line with its indentation and trailing spaces. The line terminator is omitted. `line` and `column` start at 1. The word spans `column` through `endColumn - 1`, counted in Unicode code points.
-
-Text diagnostics use plain carets and preserve tabs for alignment. For lines containing non-ASCII characters, a second copy uses `[[word]]` markers so the match is clear regardless of how the CI viewer renders character widths.
 
 ## Workflows
 
@@ -161,7 +154,7 @@ For a CI correction step, use `--output "JSON"` and pass stdout to the editor on
 
 The [JSON Schema for findings](findings.schema.json) describes the array returned by both clean scans and scans with findings. Consumers can ignore unfamiliar properties.
 
-Each JSON entry describes one edit to the scanned snapshot. For example, scanning `<label>Shopping <b>trolley</b></label>` produces this finding.
+Each JSON entry describes one edit to the scanned snapshot. `sourceLine` preserves indentation and trailing spaces and excludes the line terminator. Lines and columns start at 1. Columns count Unicode code points, and `endColumn` is exclusive. For example, scanning `<label>Shopping <b>trolley</b></label>` produces this finding.
 
 ```json
 {
@@ -183,7 +176,7 @@ Each JSON entry describes one edit to the scanned snapshot. For example, scannin
 
 Use the top-level `column`, `endColumn`, and `suggestion` for edits. The optional `phrase` describes the combined JSX text and points to its first source character. Several edits can share the same `path`, `phrase.line`, and `phrase.column`. Apply those edits together, including any whose suggestion is an empty string. In Git modes, a changed line anywhere from the first to the last word of a split phrase can trigger the whole correction.
 
-Before editing a file, verify every reported `sourceLine` against the same snapshot. Replace the indicated spans from the highest column down on each line, then rerun the linter. The example above becomes `<label>Shopping <b>cart</b></label>`.
+Before editing a file, verify every reported `sourceLine` against the same snapshot. Replace the indicated spans from the highest column down on each line, then rerun the linter. For `--staged`, stage the intended fixes before rerunning. The example above becomes `<label>Shopping <b>cart</b></label>`.
 
 ## How copy is selected
 
@@ -198,11 +191,7 @@ Visibility is inferred from source syntax. Internal string values and proper nam
 
 ## Vocabulary coverage
 
-The built-in vocabulary contains **890 distinct single-word forms** (including inflections) and **86 multiword rules**. The tests run every rule through the scanner and check that its suggested replacement passes. Coverage of a particular application also depends on its terminology and how it renders copy.
-
-The 140 additions from the Codespell 2.4.3 review cover wording such as *greyscale*, *organisational*, *routeing* and *journalling*. The review covered 186 candidate forms. The other 46 are house-style choices, context-dependent terms or low-priority specialist wording. For example, *dialogue* is allowed in a transcript, while *dialogue box* still suggests *dialog box*.
-
-The reviewed subset in `spellings-codespell.txt` adapts dictionary data by Codespell contributors derived from English Wikipedia. It is distributed under CC BY-SA 3.0. [Codespell 2.4.3](https://pypi.org/project/codespell/2.4.3/) · [Dictionary license](https://creativecommons.org/licenses/by-sa/3.0/)
+The bundled rules cover individual spellings, their inflections, and phrases whose meaning depends on context. For example, *dialogue* is allowed in a transcript, while *dialogue box* suggests *dialog box*.
 
 | Source wording | US suggestion |
 | --- | --- |
@@ -238,17 +227,17 @@ Use the repeatable `--allow-in PATH=WORDING` flag to allow wording in one file. 
 uscopylint --allow-in 'src/Address.tsx=Grey Street' --changed HEAD
 ```
 
-Paths are literal and relative to the directory where you run the command, or absolute. For stdin, match the filename passed to `--stdin-name`. Each exception uses the same case-insensitive word and phrase matching as `--ignore`. Other files keep their normal rules. The flag is available starting in v0.1.2.
+Paths are literal and relative to the directory where you run the command, or absolute. For stdin, match the filename passed to `--stdin-name`. Each exception uses the same case-insensitive word and phrase matching as `--ignore`. Other files keep their normal rules.
 
-The embedded single-word rules live in `spellings.txt` and `spellings-codespell.txt`. The built-in phrase rules live in `phrases.txt`. To add your own embedded spellings, edit `spellings.txt` and rebuild. Each row gives the British form, the US form, and a comma-separated list of endings. A dash includes the bare form. For example, `colour color -,s,ed,ing` checks four spellings including *coloured* → *colored*. Rules apply to whole words, so *colour* inside `colourPicker` or `button_colour` is left alone.
+Rules apply to whole words, so `colour` inside `colourPicker` or `button_colour` is left alone. To change the bundled vocabulary, see the [contributor guide](CONTRIBUTING.md#propose-a-wording-rule).
 
 ## Report a false positive or missed wording
 
-Use the [wording report form](https://github.com/greivinlopez/uscopylint/issues/new?template=wording-report.yml) with the filename, a minimal snippet, the command you ran, and the result you expected. Run `uscopylint --version` to identify your build. If you use v0.1.0, enter the installation tag or commit in the form because that release predates the flag.
+Use the [wording report form](https://github.com/greivinlopez/uscopylint/issues/new?template=wording-report.yml) with the filename, a minimal snippet, the command you ran, and the result you expected. Run `uscopylint --version` to identify your build. If the version is unavailable, include the installed tag or commit.
 
 ## Build from source
 
-See the [contributor guide](CONTRIBUTING.md) to propose wording rules, report false positives, or run the project checks locally.
+See the [contributor guide](CONTRIBUTING.md#run-the-tests-locally) for the full CI checks.
 
 From a checkout of this repository, run the tests and install your local build into Go’s binary directory.
 

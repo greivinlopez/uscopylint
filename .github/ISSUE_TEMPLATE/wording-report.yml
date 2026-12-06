@@ -14,14 +14,14 @@ body:
     id: version
     attributes:
       label: uscopylint version
-      description: Paste the output of `uscopylint --version`. For v0.1.0, enter the installed tag or commit.
+      description: Paste the output of `uscopylint --version`. If the version is unavailable, enter the installed tag or commit.
     validations:
       required: true
   - type: input
     id: filename
     attributes:
       label: Filename including extension
-      description: For standard input, give the name passed to --stdin-name, or enter stdin if you omitted it.
+      description: For standard input, give the name passed to --stdin-name, or stdin.txt if you omitted it.
       placeholder: Cart.tsx
     validations:
       required: true
